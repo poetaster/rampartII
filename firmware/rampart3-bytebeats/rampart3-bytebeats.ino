@@ -150,8 +150,6 @@ void onLeftReleased() {
   if (debug) {
     Serial.println("onLeftReleased TRIGGERED");
   }
-  SRATE = constrain(SRATE, srateMin, srateMax);
-  DAC.setFrequency(SRATE);
   if (banks[currentBank].currentProg > 1) {
     banks[currentBank].currentProg--;
   } else {
@@ -162,6 +160,9 @@ void onLeftReleased() {
     Serial.print("PROGRAM: ");
     Serial.println(banks[currentBank].currentProg);
   }
+  // first set bank, then apply new min/max rate
+  SRATE = constrain(SRATE, srateMin, srateMax);
+  DAC.setFrequency(SRATE);
 }
 
 /**
@@ -171,8 +172,6 @@ void onRightReleased() {
   if (debug) {
     Serial.println("onRightReleased TRIGGERED");
   }
-  SRATE = constrain(SRATE, srateMin, srateMax);
-  DAC.setFrequency(SRATE);
   if (banks[currentBank].currentProg < banks[currentBank].maxProg) {
     banks[currentBank].currentProg++;
   } else {
@@ -183,6 +182,9 @@ void onRightReleased() {
     Serial.print("PROGRAM: ");
     Serial.println(banks[currentBank].currentProg);
   }
+  // first set bank, then apply new min/max rate
+  SRATE = constrain(SRATE, srateMin, srateMax);
+  DAC.setFrequency(SRATE);
 }
 
 // values to compare input on CV pins
