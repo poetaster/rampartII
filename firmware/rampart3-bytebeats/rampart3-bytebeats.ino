@@ -74,21 +74,19 @@ volatile int offA, offB, offC;
 volatile int result;
 int d = 0; // hmm?
 
-volatile int currentBank = 3;
+volatile int currentBank = 0;
 
 struct Bank {
   volatile int currentProg;
   volatile int maxProg;
 };
 
-volatile Bank banks[4] = {
-  {1, 26},
-  {1, 29},
-  {1, 20},
-  {1, 30}
+volatile Bank banks[3] = {
+  {1, 31}, // rythmical: 31 cases
+  {1, 36}, // melodious: 36 cases
+  {1, 19}, // noisy: 19 cases
 };
 
-int numProg = 73;
 
 // these ranges are provisional and in schollz equations need to be reset
 volatile int aMax = 99, aMin = 0, bMax = 99, bMin = 0, cMax = 99, cMin = 0, srateMin = 1000, srateMax = 48000;
@@ -241,6 +239,8 @@ void setup() {
 
   // set up Pico PWM audio output
   DAC.setBuffers(4, 32);  // DMA buffers
+  //DAC.setPWMFrequency(122000);  // fixed ~122 kHz carrier (125 MHz/1024, 10-bit duty),
+                                // independent of the formula sample clock
   DAC.setFrequency(SAMPLERATE);
   DAC.begin();
 
@@ -266,7 +266,7 @@ void updateControl() {
   if ( encoder_pos != encoder_pos_last  ) {
 
     pinState = buttonE.stateDebounced();
-    long cstep = (long)encoder_delta * 8;
+    long cstep = (long)encoder_delta * 4;
     SRATE = constrain(SRATE + cstep, srateMin, srateMax);
     DAC.setFrequency(SRATE);
     if (debug) {
@@ -291,7 +291,7 @@ void updateControl() {
     if (buttonE.changed() && pinState == 0 && ! encoder_held) {
      encoder_push_millis = now;
      currentBank = currentBank + 1;
-     if (currentBank > 3) currentBank = 0;
+     if (currentBank > 2) currentBank = 0;
      if (debug) {
         Serial.print("bank: ");
         Serial.println(currentBank );
