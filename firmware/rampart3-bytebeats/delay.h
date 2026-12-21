@@ -86,6 +86,7 @@ public:
 
   uint32_t length() const { return _len; }
   uint32_t capacity() const { return _size; }
+  float feedback() const { return _fb; }
 
 
   // returns dry + wet*delayed; the line stores dry + feedback*delayed

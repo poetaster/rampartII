@@ -94,14 +94,39 @@ inline void scope_push(int16_t v) {
   scope_index++;
 }
 
-// draw the last 128 samples: newest at the left edge, sweeping left->right
-void drawScope() {
+// draw the last 128 samples: newest at the left edge, sweeping left->right.
+// Top row shows state:  bank:prog   T:<delay ms>   F:<feedback %>   <mode>
+//   mode: off = delay off | dly = delay on, pots on delay | pat = delay on, pots on pattern
+void drawScope(int bank, int prog, int t_ms, int f_pct, int mode) {
   uint32_t newest = scope_index - 1;
   display.clearDisplay();
+
+  // status line (font is 6 px wide, 7 px tall; row 0)
+  display.setFont(&myfont);
+  display.setTextColor(WHITE, 0);
+  display.setCursor(line_1_1.x, line_1_1.y);
+  display.print(bank);
+  display.print(':');
+  display.print(prog);
+  display.setCursor(line_1_2.x, line_1_2.y);
+  display.print("T:");
+  display.print(t_ms);
+  display.print("ms");
+  display.setCursor(line_1_3.x, line_1_3.y);
+  display.print("F:");
+  display.print(f_pct);
+  //display.print('%');
+  /*
+  display.setCursor(110, 0);
+  if (mode == 0)       display.print("off");
+  else if (mode == 1)  display.print("dly");
+  else                 display.print("pat");
+*/
+  // scope in the remaining rows (y = 8..31)
   for (int x = 0; x < SCOPE_WIDTH; x++) {
     int32_t v = scope_buffer[(newest - x) & (SCOPE_WIDTH - 1)];
-    int y = 16 + (int)((v * 15) / 32767);      // mid 16, +/-15 rows
-    if (y < 0) y = 0;
+    int y = 20 + (int)((v * 11) / 32767);      // mid 20, +/-11 rows
+    if (y < 8) y = 8;
     if (y > SCOPE_HEIGHT - 1) y = SCOPE_HEIGHT - 1;
     display.drawPixel(x, y, SSD1306_WHITE);
   }

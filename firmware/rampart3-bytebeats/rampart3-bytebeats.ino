@@ -140,6 +140,8 @@ bool encoder_held = false;
 // In the delay states the pattern's a/b/c pot values stay latched in heldA/B/C.
 static FeedbackDelay delayFx(16384);   // 32 KB delay line
 volatile int delayState = 0;           // 0 = off, 1 = on, pots->delay, 2 = on, pots->pattern
+volatile int delayMs = 62;             // delay time in ms; source of truth so SRATE
+                                       // (encoder) changes can never change the time
 volatile int heldA = 0, heldB = 0, heldC = 0;
 volatile int potsHeld = 0;             // after a switch: hold pattern values until a pot moves
 int exitRawA = 0, exitRawB = 0, exitRawC = 0;
@@ -185,6 +187,7 @@ void onLeftReleased() {
   // first set bank, then apply new min/max rate
   SRATE = constrain(SRATE, srateMin, srateMax);
   DAC.setFrequency(SRATE);
+  delayFx.setLengthMs((float)delayMs, SRATE);  // re-anchor tap to the new rate
 }
 
 /**
@@ -207,9 +210,10 @@ void onRightReleased() {
   // first set bank, then apply new min/max rate
   SRATE = constrain(SRATE, srateMin, srateMax);
   DAC.setFrequency(SRATE);
+  delayFx.setLengthMs((float)delayMs, SRATE);  // re-anchor tap to the new rate
 }
 
-// ---------------- delay state machine ----------------
+// when the delay is on ...
 void delayOn() {
   heldA = a; heldB = b; heldC = c;   // retain the current pattern pot values
   potsHeld = 0;
@@ -234,8 +238,23 @@ void delayOff() {
 }
 
 void onEncoderLong() {
-  if (delayState == 0) delayOn();
-  else                 delayOff();  // long push is the delay on/off switch
+  switch (delayState) {
+    case 0:
+      delayOn();                 // delay ON, pots -> delay
+      break;
+    case 1:
+      delayOff();                // delay OFF, pots -> pattern
+      break;
+    case 2:
+      // re-enter delay controls; the delay itself stays ON
+      heldA = a; heldB = b; heldC = c;   // re-latch the live pattern values
+      potsHeld = 0;
+      delayState = 1;
+      if (debug) {
+        Serial.println("pots -> delay (re-enter)");
+      }
+      break;
+  }
 }
 
 void onEncoderShort() {
@@ -252,17 +271,8 @@ void onEncoderShort() {
         Serial.println("pots -> pattern (delay on)");
       }
       break;
-    case 2:
-      // delay stays ON; pots return to the delay controls
-      heldA = a; heldB = b; heldC = c;   // re-latch live pattern values
-      potsHeld = 0;
-      delayState = 1;
-      if (debug) {
-        Serial.println("pots -> delay");
-      }
-      break;
     default:
-      // normal mode: next bank
+      // pots are on the pattern (state 0 and 2): next bank, delay state unchanged
       currentBank = currentBank + 1;
       if (currentBank > 2) currentBank = 0;
       if (debug) {
@@ -362,6 +372,7 @@ void updateControl() {
     long cstep = (long)encoder_delta * 4;
     SRATE = constrain(SRATE + cstep, srateMin, srateMax);
     DAC.setFrequency(SRATE);
+    delayFx.setLengthMs((float)delayMs, SRATE);  // re-anchor tap: pitch must not change delay time
     if (debug) {
         Serial.print("SRATE changing: ");
         Serial.println(SRATE);
@@ -427,7 +438,10 @@ void updateControl() {
   static uint32_t last_scope = 0;
   if (now - last_scope > 50) { // every 50 ms
     last_scope = now;
-    drawScope();
+    drawScope(currentBank + 1, banks[currentBank].currentProg,
+              delayMs,
+              (int)(delayFx.feedback() * 100.0f + 0.5f),
+              delayState);
   }
 }
 
@@ -462,11 +476,13 @@ void readAdc() {
       if (abs(lastA - A) > 1) {
         lastA = A;
         offA = lastA - 1;
+        if (debug) Serial.println(offA);
       }
 
       if (abs(lastB - B) > 1) {
         lastB = B;
         offB = lastB - 1;
+        if (debug) Serial.println(offB);
       }
 
       if (abs(lastC - C) > 1) {
@@ -503,7 +519,8 @@ void knobs() {
     //   A = length (10..500 ms), B = feedback (0..0.95), C = mix (0..1)
     // (state 2 falls through: pots drive the pattern, delay runs on last settings)
     a = heldA; b = heldB; c = heldC;
-    delayFx.setLengthMs((float)map(rawA, 0, 1023, DELAY_LEN_MIN_MS, DELAY_LEN_MAX_MS), SRATE);
+    delayMs = map(rawA, 0, 1023, DELAY_LEN_MIN_MS, DELAY_LEN_MAX_MS);
+    delayFx.setLengthMs((float)delayMs, SRATE);
     delayFx.setFeedback((float)map(rawB, 0, 1023, 0, 95) * 0.01f);
     delayFx.setMix((float)map(rawC, 0, 1023, 0, 100) * 0.01f);
     return;
