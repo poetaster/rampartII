@@ -473,21 +473,21 @@ void readAdc() {
     float B =  map(adc.voltage(1), 0.0, 3.0, bMin, bMax);
     float C =  map(adc.voltage(2), 0.0, 3.0, cMin, cMax);
 
-      if (abs(lastA - A) > 1) {
+      if (abs(lastA - A) > 0) {
         lastA = A;
-        offA = lastA - 1;
+        offA = lastA;
         if (debug) Serial.println(offA);
       }
 
-      if (abs(lastB - B) > 1) {
+      if (abs(lastB - B) > 0) {
         lastB = B;
-        offB = lastB - 1;
+        offB = lastB ;
         if (debug) Serial.println(offB);
       }
 
-      if (abs(lastC - C) > 1) {
+      if (abs(lastC - C) > 0) {
         lastC = C;
-        offC = lastC - 1 ;
+        offC = lastC  ;
       }
 }
 
