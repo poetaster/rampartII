@@ -47,6 +47,7 @@ Adafruit_SSD1306 display(dw, dh, &Wire1, OLED_RESET);
 #include "helvnCB6pt7b.h"
 #define myfont helvnCB6pt7b // Org_01 looks better but is small.
 #include "display.h"
+#include "delay.h"
 
 // noise reduction for cv reads
 uint16_t potvalue[3]; // pot readings
@@ -127,6 +128,29 @@ uint32_t encoder_push_millis;
 uint32_t step_push_millis;
 bool encoder_held = false;
 
+// ---------------- delay mode (delay.h) ----------------
+// Encoder button (BUTTONE, pin 8; pulled up, pressed to GND so 0 = pressed):
+//   long push (>= ENC_LONG_MS) = delay audio on/off switch:
+//     normal -> delay ON, pots drive the delay      (state 1)
+//     delay  -> delay OFF, pots back to pattern     (state 0)
+//   short push:
+//     normal: next bank
+//     delay:  pots toggle between delay controls (state 1) and the
+//             pattern (state 2); delay audio stays ON in both
+// In the delay states the pattern's a/b/c pot values stay latched in heldA/B/C.
+static FeedbackDelay delayFx(16384);   // 32 KB delay line
+volatile int delayState = 0;           // 0 = off, 1 = on, pots->delay, 2 = on, pots->pattern
+volatile int heldA = 0, heldB = 0, heldC = 0;
+volatile int potsHeld = 0;             // after a switch: hold pattern values until a pot moves
+int exitRawA = 0, exitRawB = 0, exitRawC = 0;
+bool encBtnActive = false;            // encoder button currently pressed
+uint32_t encBtnPressStart = 0;
+#define ENC_LONG_MS 500
+#define ENC_BTN_ACTIVE 0
+#define DELAY_LEN_MIN_MS 10
+#define DELAY_LEN_MAX_MS 500
+#define POT_MOVE 8                     // raw ADC counts that count as "pot moved"
+
 
 struct repeating_timer bytebeats_timer;
 //counter for sound
@@ -183,6 +207,70 @@ void onRightReleased() {
   // first set bank, then apply new min/max rate
   SRATE = constrain(SRATE, srateMin, srateMax);
   DAC.setFrequency(SRATE);
+}
+
+// ---------------- delay state machine ----------------
+void delayOn() {
+  heldA = a; heldB = b; heldC = c;   // retain the current pattern pot values
+  potsHeld = 0;
+  delayFx.clear();
+  delayState = 1;                    // delay ON, pots drive the delay
+  if (debug) {
+    Serial.println("delay ON");
+  }
+}
+
+void delayOff() {
+  delayState = 0;                    // delay OFF
+  delayFx.setMix(0.0f);              // dry passthrough; let the tail ring out
+  a = heldA; b = heldB; c = heldC;   // restore the pattern pot values
+  potsHeld = 1;
+  exitRawA = analogRead(29);
+  exitRawB = analogRead(28);
+  exitRawC = analogRead(27);
+  if (debug) {
+    Serial.println("delay OFF");
+  }
+}
+
+void onEncoderLong() {
+  if (delayState == 0) delayOn();
+  else                 delayOff();  // long push is the delay on/off switch
+}
+
+void onEncoderShort() {
+  switch (delayState) {
+    case 1:
+      // delay stays ON; pots return to the pattern
+      a = heldA; b = heldB; c = heldC;
+      potsHeld = 1;
+      exitRawA = analogRead(29);
+      exitRawB = analogRead(28);
+      exitRawC = analogRead(27);
+      delayState = 2;
+      if (debug) {
+        Serial.println("pots -> pattern (delay on)");
+      }
+      break;
+    case 2:
+      // delay stays ON; pots return to the delay controls
+      heldA = a; heldB = b; heldC = c;   // re-latch live pattern values
+      potsHeld = 0;
+      delayState = 1;
+      if (debug) {
+        Serial.println("pots -> delay");
+      }
+      break;
+    default:
+      // normal mode: next bank
+      currentBank = currentBank + 1;
+      if (currentBank > 2) currentBank = 0;
+      if (debug) {
+        Serial.print("bank: ");
+        Serial.println(currentBank);
+      }
+      break;
+  }
 }
 
 // values to compare input on CV pins
@@ -244,6 +332,11 @@ void setup() {
   DAC.setFrequency(SAMPLERATE);
   DAC.begin();
 
+  // delay is off at power-up: dry passthrough
+  delayFx.setMix(0.0f);
+  delayFx.setFeedback(0.0f);
+  delayFx.setLength(SRATE / 8);
+
 }
 
 int last_rate = 1000;
@@ -276,6 +369,21 @@ void updateControl() {
   }
 
 
+  // encoder button: track press/release every pass (the 150 ms gate below
+  // would make 500 ms long-push detection flaky)
+  pinState = buttonE.stateDebounced();
+  if (pinState == ENC_BTN_ACTIVE && ! encBtnActive) {
+    encBtnActive = true;
+    encBtnPressStart = now;
+  } else if (pinState != ENC_BTN_ACTIVE && encBtnActive) {
+    encBtnActive = false;
+    if (now - encBtnPressStart >= ENC_LONG_MS) {
+      onEncoderLong();
+    } else {
+      onEncoderShort();
+    }
+  }
+
   if (millis() > timeoffset + 150 ) {
     pinState = buttonL.stateDebounced();
     // button reads for bank changes
@@ -286,19 +394,6 @@ void updateControl() {
     // button reads for program changes
     if (buttonR.changed() && pinState == 0 ) {
         onRightReleased();
-    }
-    pinState = buttonE.stateDebounced();
-    if (buttonE.changed() && pinState == 0 && ! encoder_held) {
-     encoder_push_millis = now;
-     currentBank = currentBank + 1;
-     if (currentBank > 2) currentBank = 0;
-     if (debug) {
-        Serial.print("bank: ");
-        Serial.println(currentBank );
-     }
-    } else {
-      encoder_push_millis = 0;
-      encoder_held = false;
     }
   }
 
@@ -339,7 +434,7 @@ void updateControl() {
 void loop() {
   if ( DAC.availableForWrite()) {
       bytebeats_process();
-      DAC.write(result);
+      DAC.write(delayFx.process(result));
       scope_push(result); // record the rendered sample for the scope
     }
 }
@@ -399,12 +494,40 @@ uint16_t readcv(uint8_t potnum) {
 
 // pot inputs
 void knobs() {
+  int rawA = analogRead(29);
+  int rawB = analogRead(28);
+  int rawC = analogRead(27);
+
+  if (delayState == 1) {
+    // state 1: pattern a/b/c stay latched (retained); the pots drive the delay:
+    //   A = length (10..500 ms), B = feedback (0..0.95), C = mix (0..1)
+    // (state 2 falls through: pots drive the pattern, delay runs on last settings)
+    a = heldA; b = heldB; c = heldC;
+    delayFx.setLengthMs((float)map(rawA, 0, 1023, DELAY_LEN_MIN_MS, DELAY_LEN_MAX_MS), SRATE);
+    delayFx.setFeedback((float)map(rawB, 0, 1023, 0, 95) * 0.01f);
+    delayFx.setMix((float)map(rawC, 0, 1023, 0, 100) * 0.01f);
+    return;
+  }
+
+  if (potsHeld) {
+    // just exited delay mode: keep the pattern's pot values until the
+    // user deliberately moves a pot
+    if (abs(rawA - exitRawA) > POT_MOVE ||
+        abs(rawB - exitRawB) > POT_MOVE ||
+        abs(rawC - exitRawC) > POT_MOVE) {
+      potsHeld = 0;
+    } else {
+      a = heldA; b = heldB; c = heldC;
+      return;
+    }
+  }
+
   // includes offset from 3 cv inputs
-  a = map(analogRead(29), 0, 1023, aMin, aMax) + offA;
+  a = map(rawA, 0, 1023, aMin, aMax) + offA;
+  b = map(rawB, 0, 1023, bMin, bMax) + offB;
+  c = map(rawC, 0, 1023, cMin, cMax) + offC;
   constrain(a, aMin, aMax);
-  b = map(analogRead(28), 0, 1023, bMin, bMax) + offB ;
   constrain(b, bMin, bMax);
-  c = map(analogRead(27), 0, 1023, cMin, cMax) + offC;
   constrain(c, cMin, cMax);
 /*  if (debug){
     Serial.print("a ");
