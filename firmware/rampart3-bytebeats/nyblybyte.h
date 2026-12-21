@@ -28,7 +28,7 @@
 extern volatile long t;
 extern volatile int a, b, c, result;
 extern volatile int currentBank;
-extern volatile Bank banks[4];
+extern volatile Bank banks[3];
 extern volatile int enc_offset;
 extern volatile int aMax, aMin, bMax, bMin, cMax, cMin;
 extern uint16_t Acc[3];
