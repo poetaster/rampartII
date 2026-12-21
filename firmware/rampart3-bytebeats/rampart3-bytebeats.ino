@@ -320,6 +320,7 @@ void setup() {
   Wire.setClock(100000); // use 100 kHz I2Ca
   Wire.begin();
   // start
+  Wire.setTimeout(2, true);  // cap I2C waits: a dead/marginal ADC must not wedge core 1
   adc.begin();
   adc.setRate(860);
   adc.setAutoGain(true);
@@ -414,10 +415,6 @@ void updateControl() {
     //harm_in = harm_in + turn;
 
   }
-  // don't call adc to often
-  if (millis() > timeoffset + 25) {
-    readAdc();
-  }
 
   /// only set new pos last after buttons have had a chance to use the delta
   encoder_pos_last = encoder_pos;
@@ -426,21 +423,23 @@ void updateControl() {
   // start tracking time encoder button held
   // EncoderButton object updates
   if (millis() > timeoffset + 150 ) {
-    //if (debug) Serial.println("hit timer offset");
     timeoffset = millis();
-    //display_value(SRATE);
-    //if (result > 5000) digitalWrite(LEDPIN, HIGH);
-    //if (result < 1000) digitalWrite(LEDPIN, LOW);
+  }
 
+  // ADC on its own 10 ms clock (ADS1115 converts at 860 SPS - faster reads
+  static uint32_t lastAdcMs = 0;
+  if (now - lastAdcMs >= 10) {
+    lastAdcMs = now;
+    readAdc();
   }
 
   // refresh the scope: samples of the running bytebeat function
   static uint32_t last_scope = 0;
   if (now - last_scope > 50) { // every 50 ms
     last_scope = now;
-    drawScope(currentBank + 1, banks[currentBank].currentProg,
-              delayMs,
-              (int)(delayFx.feedback() * 100.0f + 0.5f),
+    drawScope(
+        currentBank + 1, banks[currentBank].currentProg,
+        delayMs, (int)(delayFx.feedback() * 100.0f + 0.5f),
               delayState);
   }
 }
@@ -473,19 +472,19 @@ void readAdc() {
     float B =  map(adc.voltage(1), 0.0, 3.0, bMin, bMax);
     float C =  map(adc.voltage(2), 0.0, 3.0, cMin, cMax);
 
-      if (abs(lastA - A) > 0) {
+      if (abs(lastA - A) > 1) {
         lastA = A;
         offA = lastA;
-        if (debug) Serial.println(offA);
+        //if (debug) Serial.println(offA);
       }
 
-      if (abs(lastB - B) > 0) {
+      if (abs(lastB - B) > 1) {
         lastB = B;
         offB = lastB ;
-        if (debug) Serial.println(offB);
+        //if (debug) Serial.println(offB);
       }
 
-      if (abs(lastC - C) > 0) {
+      if (abs(lastC - C) > 1) {
         lastC = C;
         offC = lastC  ;
       }
