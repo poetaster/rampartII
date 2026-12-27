@@ -1,4 +1,13 @@
 #pragma once
+/*
+   I, Mark Washeim do not assert any Copyright for the result formulas. They belong to the public domain
+   when no other copyright has been asserted.
+
+   Various bytebeat formulas. some from my old midi/arduboy sketches, nyblybyte has a lot of references
+   https://github.com/erlehmann/algorithmic-symphonies and
+   https://raw.githubusercontent.com/schollz/nyblcore/main/bytebeat/bytebeat.ino
+*/
+
 
 // Globals from rampart3-bytebeats.ino
 extern volatile long t;
@@ -25,11 +34,6 @@ void noisy(int prog);
 }
 
  // Shifting a negative value left is undefined before C++20, and this does it
- // constantly by design: JavaScript's << is defined on a wrapped int32, and
- // reproducing that is the entire purpose of these helpers. Going through
- // uint32_t and back is the well-defined spelling of the same operation, but it
- // compiles to a different binary — not a free swap on a synth whose formulas
- // are the sound.
 inline int32_t shl(int32_t val, int32_t shift) 
 {
      // cppcheck-suppress shiftNegativeLHS
@@ -97,25 +101,7 @@ inline void setLimits(int a1, int a2, int b1, int b2, int c1, int c2, int d, int
     E(t) = 3/2
     G(t) = 16/9
 */
-/*
-   I, Mark Washeim do not assert any Copyright for the result formulas. They belong to the public domain
-   when no other copyright has been asserted.
 
-   Various bytebeat formulas. some from my old midi/arduboy sketches, nyblybyte has a lot of references
-   https://github.com/erlehmann/algorithmic-symphonies and
-   https://raw.githubusercontent.com/schollz/nyblcore/main/bytebeat/bytebeat.ino
-*/
-
-// return t*(((t>>11)^((t>>11)-1)^7)%11)
-// t*((0xDEADBEEF>>((t>>11)&37)&7)*(1/4)*(0xFEFEED>>((t>>13)&42)&5))
-// birthday fades in and oerut
-//       result = ~t>>11 ^ a | ( (t>>a)&(t<<b) * 1968|(t>>c)%1976 ) / ( t%(a+b+c) | t%2012)  ;
-// from here nybly see the header file for information
-// nice 8, 17, ( bb28 | t << c), bb32 << c (or |), 34 great, 37 ( also  << c, | c), b39 ( | t>>c)
-// normal bb0,bb4 bb11 ( bb19 bb21 | t << c) (bb22 + c) bb23 + c, bb33 << c, bb35 << c,
-// 8192 slow bb5 bb7 bb9 (bb13 | c) bb14 bb16 (bb29 & t>>c), bb30 << c, bb36 | t <<  c;
-
-// first prog, bank 2
 int z = 0;
 int y = 0;
 int f = 0;
@@ -319,58 +305,62 @@ void rythmical(int pb1) {
 void melodious(int pb2) {
 
   switch (pb2) {
-    case 1:  // FINE 
+    case 1:  // ???
       // isislovecruft https://www.noisebridge.net/wiki/Bytebeat
       //(~t>>2)*(2+(42&2*t*(7&t>>10))<(24&t*((3&t>>14)+2)))
+      if (t >= 65536)t = 0;
       setLimits(36, 72, 16, 64, 1, 16, 1500, 4000);
       result = (~t >> 2) * (2 + (a & 2 * t * (7 & t >> 10)) < (b & t * ((3 & t >> c) + 2)));
       break;
-    case 2: // FINE
+    case 2: // ???
+      if (t >= 65536)t = 0;
       // wiretapped https://www.noisebridge.net/wiki/Bytebeat (1+(t>>10)%7)*(t*(1+(t>>13)%4)%(24+9*(t>>14)%8)&16)*10
       setLimits(4, 16, 8, 32, 1, 64, 1500, 5000);
       result = (1 + (t >> 10) % 7) * (t * (1 + (t >> a) % 4) % (b + 9 * (t >> c) % 8)) * (c * 5);
       break;
-    case 3: // FINE
+    case 3: // FINE move to noisy
       // wiretapped, too u11*(t*(1|(t>>10-(t>>17)%4)%8)&(8<<(t>>13)%4)*(1|(t>>15)%8))*(t>>10)
       setLimits(1, 10, 1, 8, 1, 16, 1500, 5000);
       result = 11 * (t * (1 | (t >> a - (t >> 17) % b) % c) & (8 << (t >> 13) % b) * (1 | (t >> 15) % 8)) * (t >> 10);
       break;
     case 4: // FINE
+      if (t >= 65536)t = 0;
       // variation on 45 MAKE this TWO
       setLimits(0, 32, 0, 32, 0, 32, 3000, 4000); // aMin, aMax, etc
       result = ( ~t >> 2 ? ~t >> 3 : ~t >> 2) * ( (127 & t * ( b & t >> 10) ) < (245 & t * ( 2 + ( c & t >> a ) ) ) );
       enc_offset = 2;
       break;
-    case 5: // FINE  noise?
+    case 5: // ???
       // variation on 45 MAKE this ONE
       setLimits(0, 32, 0, 32, 0, 32, 3000, 4000); // aMin, aMax, etc
       result = ( ~t >> 7 ? ~t >> 3 : ~t >> 4) * ( (245 & t * ( b & t >> 10) ) < (127 & t * ( 2 + ( c & t >> a ) ) ) );
       break;
-    case 6:  // FINE
+    case 6:  // FINE move to rythmical
       // poetaster long distorted carnival number
       setLimits(1, 12, 1, 16, 1, 16, 3000, 5000);
       result = (t * a & t >> b | t * c & t >> 7 | t * 3 & t / 1024) * 64;
       enc_offset = 3;
       break;
-    // maybe also in rythmical?
-    case 7:  // FINE
+    case 7:  // ???
       // poetaster twisted calliope distortion can rock :)
       setLimits(1, 30, 1, 15, 1, 15, 3000, 5000);
       result = (  t * b & c / (a << 2) | t * b & t >> c | t * ( c + b ) & t >> a) * 64;
       enc_offset = 2;
       break;
-    case 8: // FINE
+    case 8: //  ???
       // base arps.  http://www.pouet.net/topic.php?which=8357&page=9#c388930",
       setLimits(8, 16, 8, 16, 8, 16, 1500, 3000);
       result =   ( t * ( ( a + ( 1 ^ t >> 10 & b ) ) * ( b + ( a & t >> 14 ) ) ) ) | ( t >> c  ) * 32;
       enc_offset = 1;
       break;
     case 9: // FINE
+      if (t >= 65536)t = 0;
       // FIX rythm, broken poetaster fast to slow arps + staccato noise and robot voice = breaks with 9 o'clock, 5 to 12 o'clock, 3 o'clock
       setLimits(0, 64, 0, 16, 0, 16, 1000, 2000);
       result = (( t >> c | t << b ) & (a + 1))  * (( t >> (b + 1) ) | t >> ( t << 21)) ;
       break;
-    case 10: // FINE 
+    case 10: // BROKEN
+      if (t >= 65536)t = 0;
       // poeaster variation with melodic with shells  variation on https://dollchan.net/btb/res/3.html#78
       // ( ( t >> 10 | t * 5 ) & ( t >> 8 | t * 4 ) & ( t >> 4 | t * 6 ) );
       setLimits(0, 16, 1, 16, 8, 16, 1500, 3000);
@@ -378,13 +368,15 @@ void melodious(int pb2) {
       enc_offset = 2;
       break;
     case 11: // FINE 
+      if (t >= 65536)t = 0;
       // try * c? but nice and rockin the way it is.
       setLimits(1, 68, 1, 68, 0, 32, 1500, 3000);
       bb32_set(a, b);
       result = (bb32() | t >> c) * 128;
       enc_offset = 3;
       break;
-    case 12: // FINE
+    case 12: // ???
+      //if (t >= 65536)t = 0;
       setLimits(1, 64, 1, 64, 0, 32, 1500, 3000);
       bb8_set(a, b);
       result = (bb8() | t >> c) * 128;
@@ -399,6 +391,7 @@ void melodious(int pb2) {
     case 14: // REALLY noise
       // https://www.pouet.net/topic.php?post=394926
       // (t*(4|t>>13&3)>>(~t>>11&1)&128|t*(t>>11&t>>13)*(~t>>9&3)&127)^(t&4096?(t*(t^t%255)|t>>4)>>1:t>>3|(t&8192?t<<2:t))
+      //if (t >= 65536)t = 0;
       setLimits(7, 13, 9, 15, 3, 11, 1500, 4000);
       result = (z = (t >> (1 + (t >> a & 1))) * (t >> a & 0xfd) * (t >> c & 0xdf) * (t >> 7 & 0xcc)) * 0 + ((t << 1))&z | ((t << 2))&z;
       //result = (t*(4|t>>13&3)>>(~t>>11&1)&128|t*(t>>11&t>>13)*(~t>>9&3)&127)^(t&4096?(t*(t^t%255)|t>>4)>>1:t>>3|(t&8192?t<<2:t));
@@ -406,6 +399,7 @@ void melodious(int pb2) {
     case 15: // FINE
       // abstract base arps
       //https://www.pouet.net/topic.php?post=401561
+      if (t >= 65536)t = 0;
       setLimits(1, 9, 1, 9, 9, 15, 3088, 4000);
       //8*t*t*(t>>(t>>10)%3+15)/(3+(t>>10&(t>>15&3|4)))|t/16
       //result = 8*t*t*(t>>(t>>(a*10))%3+c)/(3+(t>>(a*10)&(t>>c&a|b)))|t/16;
@@ -481,41 +475,48 @@ void melodious(int pb2) {
       */
 
 
-    case 19:  //FINE (was: rythmical case 1)
+    case 19:  //FINE (was: rythmical case 1) ???
+      if (t >= 65536)t = 0;
       setLimits(6, 16, 1, 16, 1, 9, 1500, 3000 ); // aMin, aMax, etc
       //result = ( ~t >>7? ~t>>3:~t>>5) * ( (127 & t * ( b & t >> 9) ) < (254 & t * ( 2 + ( c & t >> a ) ) ) );
       result = t >> c ^ t & 1 | t + (t ^ t >> 13) - t * ( (t >> 5 ? b : a) & t >> ( 8 - ( a >> 1 )  ) ) * 24;
       // ( t%8 ? ~t >> 9 & b: ~t >>11 & c )
       break;
-    case 20:  //FINE (was: rythmical case 7)
+    case 20:  //FINE (was: rythmical case 7) ??
+      if (t >= 65536)t = 0;
       setLimits(1, 12, 1, 12, 1, 12, 1500, 5000);
       result = t * ((t >> 7 ? a : c ) & t >> a ) ^ t << 1 & (t & 7 ? t >> 5 : t >> c) - b * t >> 3 ^ t & (42 - b) * 24;
       break;
     case 21:  //FINE (was: noisy case 1)
+      if (t >= 65536)t = 0;
       // poetaster helicopters has some arps with b in the middle, various! can also humm with bells.
       setLimits(8, 24, 1, 16, 1, 16, 3000, 5000);
       result = ( (t >> a) - ( t >> a & t )  + ( t >> t &  b ) ) + ( t * ((t >> c) & c ) );
       break;
     case 22:  //FINE (was: noisy case 10)
+      if (t >= 65536)t = 0;
       // started with vizmut paper pp. 5 https://arxiv.org/pdf/1112.1368.pdf = hacked to bits :)
       setLimits(2, 32, 2, 32, 2, 7, 1500, 3000);
       result = t - b & ( ( t >> a | t >> b ) ) ^ t - c & ( ( t >> b | t << c * 2 ) ) ^ t - a & ( ( t >> c | t >> 3 ) ) ;
       enc_offset = 2;
       break;
-    case 23:  //FINE (was: noisy case 14)
+    case 23:  //FINE  move to rythmical
       // yeah, it's nice and evolves a lot :)
       setLimits(1, 68, 1, 68, 0, 32, 3056, 3520);
       bb17_set(a, b);
       result = (bb17() | t >> c) * 128;
       break;
+
     case 24:  //FINE (was: noisy case 17)
+      if (t >= 65536)t = 0;
       // rythm bit //https://www.blogger.com/profile/02935728280207314233
       setLimits(4, 16, 2, 16, 2, 16, 1500, 4000);
       result = ((t < 16384) ? (t * a & t * 2 >> b) : (t < 32768) ? (t * a & t * 2 >> c) : (t < 49152) ? (t * (b)&t * 2 >> a) : (t < 65536) ? (t * (b)&t * 2 >> c) : 0 ) * 32;
-      if (t >= 65536)t = 0;
+      //if (t >= 65536)t = 0;
       enc_offset = 1;
       break;
     case 25:  //FINE (was: noisy case 20) noise
+      //if (t >= 65536)t = 0;
       // poetaster can do techno ! it's great when you find it ;)
       setLimits(0, 15, 0, 11, 0, 9, 1500, 3000);
       result = ( ( (t >> 9 ? a : b) & t * (t >> b) % (t >> c) - (t >> b) ) * (t >> a) ) ;
@@ -523,18 +524,14 @@ void melodious(int pb2) {
 
     case 26:  //FINE (was: nybly case 2)
       setLimits(1, 228, 1, 228, 2, 8, 3070, 5000);
-      //SRATE = 4072;
       bb1_set(a, b);
       result =  ( bb1() & t >> c ) * 128;
       break;
-
     case 27:  //FINE (was: nybly case 3)
       setLimits(1, 228, 1, 228, 2, 8, 3056, 4000);
-      //SRATE = 4072;
       bb2_set(a, b);
       result =  ( bb2() & t >> c ) * 128;
       break;
-
     case 28:  //FINE (was: nybly case 8)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       bb7_set(a, b);
@@ -557,7 +554,6 @@ void melodious(int pb2) {
       break;
     case 32:  //FINE (was: nybly case 15)
       setLimits(1, 228, 1, 228, 1, 8, 2000, 4000);
-      //SRATE = 2536;
       bb14_set(a, b);
       result =  ( bb14() & t >> c ) * 128; 
       break;
@@ -568,19 +564,16 @@ void melodious(int pb2) {
       break;
     case 34:  //FINE (was: nybly case 19)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
-      //SRATE = 7912;
       bb18_set(a, b);
       result =  ( bb18() & t >> c ) * 128; 
       break;
     case 35:  //FINE (was: nybly case 21)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
-      //SRATE = 1512;
       bb20_set(a, b);
-      result =  ( bb20() & t >> c ) * 128; 
+      result =  ( bb20() & t >> c ) * 64; 
       break;
-    case 36:  //FINE (was: nybly case 29)
+    case 36:  //FINE 
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
-      //SRATE = 2536;
       bb30_set(a, b);
       result =  ( bb30() & t >> c ) * 128; 
       break;
@@ -593,31 +586,31 @@ void noisy(int pb3) {
     case 1:  //  FINe move to noise
       // poetaster breaky, jungle stuff a at one oclock, c middle, etc
       setLimits(1, 12, 1, 16, 1, 16, 3000, 4000);
-      result = a + ( ( t >> a + 1 ) ) * (t >> c | b | t >> ( t >> 16) )  * 12;
+      result = a + ( ( shr(t, a + 1) ) ) * (shr(t, c) | b | shr(t, shr(t, 16)) )  * 12;
       break;
     case 2: // FINE move to noise
       // // poetaster fx goes long not like th original nice variety http://www.pouet.net/topic.php?which=8357&page=17#c389829",
       // (t*(t>>12)*64+(t>>1)*(t>>10)*(t>>11)*48)>>(((t>>16)|(t>>17))&1
       setLimits(1, 16, 1, 16, 1, 16, 3000, 4000);
-      result = ( t * (t >> c) * 64 + ( t >> 1 ) * ( t >> b ) * (t >> 7) * 48 ) >> ( ( (t >> 16) | (t >> a) ) + 1) * 12;
+      result = shr( ( t * shr(t, c) * 64 + shr(t, 1) * shr(t, b) * shr(t, 7) * 48 ), ( ( (shr(t, 16) | shr(t, a)) + 1) * 12 ) );
       break;
     case 3:  // FINE move to  noise
       // poetaster descending / ascending bleep arps, lasers, a high bass run
       setLimits(1, 24, 1, 12, 1, 16, 1500, 3000);
-      result = t - ((t & ((t >> a))) + ( a | t >> c )) & (t >> ( c + 1)) | (t >> b) & (t * (t >> a)) * 8;
+      result = t - ((t & ((shr(t, a)))) + ( a | shr(t, c) )) & shr(t, c + 1) | shr(t, b) & (t * shr(t, a)) * 8;
       break;
     case 4: // FINE
       // no needs 8000 hz and takes a while 
       setLimits(1, 16, 1, 16, 0, 32, 3056, 4000);
       bb23_set(a, b);
       //result =  bb23() - c;
-      result = (bb23() | t >> c ) * 128;
+      result = (bb23() | shr(t, c) ) * 128;
       break;
     case 5:  //ADJUST SLOW (was: rythmical case 4)
       setLimits(8, 32, 8, 32, 1, 8, 1500, 3000);
       //SRATE = 7192;
       //if (t > 65536) t = -65536;
-      result = ((t % 32 ? ~t >> 2 : t >> 3) & t + (t >> a) + ( ~ (t ^ b % 2 | t >> c) )  ) * 12;
+      result = ((safemod(t, 32) ? shr(~t, 2) : shr(t, 3)) & t + shr(t, a) + ( ~ (t ^ safemod(b, 2) | shr(t, c)) )  ) * 12;
 
       //result=  ((t%4 ? c : b) & ((t<<1)^-(t>>a&1) &  ( 127 << (t+ b) | (t >> c)));
       break;
@@ -626,81 +619,81 @@ void noisy(int pb3) {
       // poetaster the devil.  FINE
       // pulses and mana, mana.three controls can cross conflict or harmonize nice. turn c up first
       setLimits(1, 16, 1, 16, 1, 16, 1500, 4000);
-      result = t *  t << 1 & (t & 7 ? t >> 3 : t >> c) ^ ((t >> 7 ? 2 : b) & t >> (c + a)) | t + ((t ^ t >> 13)) | a * t >> b ^ t & c * 24;
+      result = shl(t * t, 1) & (t & 7 ? shr(t, 3) : shr(t, c)) ^ ((shr(t, 7) ? 2 : b) & shr(t, c + a)) | t + ((t ^ shr(t, 13))) | shr(a * t, b) ^ t & c * 24;
       break;
     case 7:  //CrAZy (was: rythmical case 9)
       // variation t+(t&1)+(t>>5)*(t>>1)/1|t>>4|t>>8  nice bass drones with whirring open hats? or damped cymbals https://dollchan.net/btb/res/3.html#258
       setLimits(3, 10, 1, 8, 5, 12, 1500, 4000);
-      result = ( t + ( t & 1) + ( t >> a ) * ( t >> 1 ) / 1 | t >> b | t >> c ) * 12;
+      result = ( t + ( t & 1) + safediv(shr(t, a) * shr(t, 1), 1) | shr(t, b) | shr(t, c) ) * 12;
       break;
     case 8:  //FINE (was: rythmical case 19)
       // https://www.pouet.net/topic.php?post=589098
       setLimits(1, 11, 1, 11, 1, 11, 1500, 4000);
-      result = t * (0xC298C298C298 >> (t >> a)&t >> b)&t >> c;
+      result = t * (shr((int32_t)0xC298C298C298, shr(t, a)) & shr(t, b)) & shr(t, c);
       break;
     case 9:  //FINE (was: melodious case 8)
       //t*(t>>9&10|t>>11&24^t>>10&15&t>>15) 
       //http://countercomplex.blogspot.com/2011/10/algorithmic-symphonies-from-one-line-of.html?showComment=1317761042403#c4044676811126652266
       setLimits(1, 16, 1, 16, 1, 24, 2800, 3036); // aMin, aMax, etc
-      result = t * (t >> a & 10 | t >> b & 24 ^ t >> 10 & c & t >> 15) * 32;
+      result = t * (shr(t, a) & 10 | shr(t, b) & 24 ^ shr(t, 10) & c & shr(t, 15)) * 32;
       break;
     case 10:  //FINE (was: melodious case 13) broken
       // poetaster pulse drone 
       setLimits(1, 32, 1, 24, 16, 32, 2000, 6000);
-      result = ((t * a) & ( t >> 5 | t << 2 )  ) | ( (t * b) & ( t >> 4 | t << 3)) | ((t * c) & ( t >> 3 | t << 4 ) ) * 12 ;
+      result = ((t * a) & ( shr(t, 5) | shl(t, 2) )  ) | ( (t * b) & ( shr(t, 4) | shl(t, 3))) | ((t * c) & ( shr(t, 3) | shl(t, 4) ) ) * 12 ;
       break;
     case 11:  //(was: melodious case 14)
       // beyon http://countercomplex.blogspot.com/2011/10/algorithmic-symphonies-from-one-line-of.html?showComment=1318081308422#c4945456935852459432
       setLimits(1, 16, 1, 32, 6, 12, 1500, 3000);
-      result = t >> 6 ^ t & 37 | t + (t ^ t >> a) - t * ((t % 24 ? 2 : 6)&t >> b)^t << 1 & (t & 598 ? t >> 4 : t >> c) * 128;
+      result = shr(t, 6) ^ t & 37 | t + (t ^ shr(t, a)) - t * ((safemod(t, 24) ? 2 : 6)&shr(t, b))^shl(t, 1) & (t & 598 ? shr(t, 4) : shr(t, c)) * 128;
       break;
     case 12:  //FINE (was: melodious case 19)
       // same as 49 origin. more 4/4 tech qwowloon wow.
       setLimits(1, 32, 1, 32, 1, 8, 1500, 4000);
-      result =   (t * ((3 + ( 1 ^ t >> a & 5 ) ) * ( 5 + ( 3 & t >> b ) ) ) ) >> ( t >> c & 3 );
+      result =   shr( (t * ((3 + ( 1 ^ shr(t, a) & 5 ) ) * ( 5 + ( 3 & shr(t, b) ) ) ) ), ( shr(t, c) & 3 ) );
       enc_offset = 2;
       //result = t >> c ^ t & 1 | t + (t ^ t >> 13) - t * ((t >> 5 ? b : a) & t >> ( 8 - ( a >> 1 )  ) );
       break;
     case 13:  //FINE (was: melodious case 21)
       // http://entropedia.co.uk/generative_music/#v3b64K0otKS3KU9AoUdMosbMz09TWKLGx0QCxDQ014yAMY01tY03NGgjHRNXMBKQKxNTU1FTT0AUyTTU1rRX0tRRCihKTsxWcixLTSioVkioVAhJLcxQ8EitTixW09AE=
       setLimits(1, 8, 11, 16, 1, 24, 4000, 8000);
-      result = (t & (t >> 6) + (t << ((t >> 11) ^ ((t >> b) + a)) | ((t >> c % 64) + (t >> c))) & (-t >> 5)) * 32;
+      result = (t & shr(t, 6) + (shl(t, (shr(t, 11) ^ (shr(t, b) + a))) | ((shr(t, safemod(c, 64)) + shr(t, c)))) & (shr(-t, 5))) * 32;
       //result = (t&(t>>6)+(t<<((t>>11)^((t>>13)+3))|((t>>14%64)+(t>>14)))&(-t>>5));
       break;
     case 14:  //FINE (was: nybly case 4)
       setLimits(1, 228, 1, 228, 2, 8, 1500, 4000);
       //SRATE = 2408;
       bb3_set(a, b);
-      result =  ( bb3() & t >> c ) * 128;
+      result =  ( bb3() & shr(t, c) ) * 128;
       break;
     case 15:  //FINE (was: nybly case 13)
       setLimits(1, 228, 1, 228, 1, 8, 2000, 4000);
       bb12_set(a, b);
-      result =  ( bb12() & t >> c ) * 128; 
+      result =  ( bb12() & shr(t, c) ) * 128; 
       break;
     case 16:  //Fine (was: nybly case 23)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       //SRATE = 2920;
       bb24_set(a, b);
-      result =  ( bb24() & t >> c ) * 128; 
+      result =  ( bb24() & shr(t, c) ) * 128; 
       break;
     case 17:  //FINE (was: nybly case 25)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
       //SRATE = 3560;
       bb26_set(a, b);
-      result =  ( bb26() & t >> c ) * 128; 
+      result =  ( bb26() & shr(t, c) ) * 128; 
       break;
     case 18:  //FINE (was: nybly case 26)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       //SRATE = 3560;
       bb27_set(a, b);
-      result =  ( bb27() & t >> c ) * 128; 
+      result =  ( bb27() & shr(t, c) ) * 128; 
       break;
     case 19:  //FINE (was: nybly case 28)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       //SRATE = 2024;
       bb29_set(a, b);
-      result =  ( bb29() & t >> c ) * 128;
+      result =  ( bb29() & shr(t, c) ) * 128;
       break;
   }
 }

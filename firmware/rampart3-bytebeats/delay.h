@@ -17,6 +17,18 @@
  *   DAC.write(echo.process(result));
  */
 
+// delay mode (delay.h)
+// Encoder button (BUTTONE, pin 8; pulled up, pressed to GND so 0 = pressed):
+//   long push (>= ENC_LONG_MS) = delay audio on/off switch:
+//     normal -> delay ON, pots drive the delay      (state 1)
+//     delay  -> delay OFF, pots back to pattern     (state 0)
+//   short push:
+//     normal: next bank
+//     delay:  pots toggle between delay controls (state 1) and the
+//             pattern (state 2); delay audio stays ON in both
+// FIX ME 
+// In the delay states the pattern's a/b/c pot values stay latched in heldA/B/C.
+
 #ifndef DELAY_H
 #define DELAY_H
 
@@ -79,6 +91,7 @@ public:
   }
 
   // flush the line (e.g. on program change)
+  // Refactor, we don't need to flush?
   void clear() {
     if (_buf) memset(_buf, 0, _size * sizeof(int16_t));
     _rpos = _wpos & _mask;

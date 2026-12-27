@@ -93,7 +93,7 @@ volatile Bank banks[3] = {
 volatile int aMax = 99, aMin = 0, bMax = 99, bMin = 0, cMax = 99, cMin = 0, srateMin = 1000, srateMax = 48000;
 
 // default rate close to the original bytebeat speed
-volatile int SRATE = 1128; 
+volatile int SRATE = 8000; 
 
 #include "bytebeats.h"
 const unsigned int TOP = 0x07FF; // 11-bit resolution.  7812 Hz PWM
@@ -128,7 +128,7 @@ uint32_t encoder_push_millis;
 uint32_t step_push_millis;
 bool encoder_held = false;
 
-// ---------------- delay mode (delay.h) ----------------
+// delay mode (delay.h)
 // Encoder button (BUTTONE, pin 8; pulled up, pressed to GND so 0 = pressed):
 //   long push (>= ENC_LONG_MS) = delay audio on/off switch:
 //     normal -> delay ON, pots drive the delay      (state 1)
@@ -137,7 +137,9 @@ bool encoder_held = false;
 //     normal: next bank
 //     delay:  pots toggle between delay controls (state 1) and the
 //             pattern (state 2); delay audio stays ON in both
+// FIX ME 
 // In the delay states the pattern's a/b/c pot values stay latched in heldA/B/C.
+
 static FeedbackDelay delayFx(16384);   // 32 KB delay line
 volatile int delayState = 0;           // 0 = off, 1 = on, pots->delay, 2 = on, pots->pattern
 volatile int delayMs = 62;             // delay time in ms; source of truth so SRATE
@@ -147,6 +149,7 @@ volatile int potsHeld = 0;             // after a switch: hold pattern values un
 int exitRawA = 0, exitRawB = 0, exitRawC = 0;
 bool encBtnActive = false;            // encoder button currently pressed
 uint32_t encBtnPressStart = 0;
+
 #define ENC_LONG_MS 500
 #define ENC_BTN_ACTIVE 0
 #define DELAY_LEN_MIN_MS 10
@@ -185,7 +188,7 @@ void onLeftReleased() {
     Serial.println(banks[currentBank].currentProg);
   }
   // first set bank, then apply new min/max rate
-  SRATE = constrain(SRATE, srateMin, srateMax);
+  //SRATE = constrain(SRATE, srateMin, srateMax);
   DAC.setFrequency(SRATE);
   delayFx.setLengthMs((float)delayMs, SRATE);  // re-anchor tap to the new rate
 }
@@ -208,7 +211,7 @@ void onRightReleased() {
     Serial.println(banks[currentBank].currentProg);
   }
   // first set bank, then apply new min/max rate
-  SRATE = constrain(SRATE, srateMin, srateMax);
+  //SRATE = constrain(SRATE, srateMin, srateMax);
   DAC.setFrequency(SRATE);
   delayFx.setLengthMs((float)delayMs, SRATE);  // re-anchor tap to the new rate
 }
@@ -370,8 +373,8 @@ void updateControl() {
   if ( encoder_pos != encoder_pos_last  ) {
 
     pinState = buttonE.stateDebounced();
-    long cstep = (long)encoder_delta * 4;
-    SRATE = constrain(SRATE + cstep, srateMin, srateMax);
+    long cstep = (long)encoder_delta * 32;
+    SRATE = SRATE + cstep; // constrain(SRATE + cstep, srateMin, srateMax);
     DAC.setFrequency(SRATE);
     delayFx.setLengthMs((float)delayMs, SRATE);  // re-anchor tap: pitch must not change delay time
     if (debug) {
@@ -468,26 +471,38 @@ void readAdc() {
 
     //uint16_t A =  map(analogRead(26), 0, 1023, aMin, aMax);
     float A =  adc.voltage(0);
-    A =  map(A, 0.0, 3.0, aMin, aMax);
-    float B =  map(adc.voltage(1), 0.0, 3.0, bMin, bMax);
-    float C =  map(adc.voltage(2), 0.0, 3.0, cMin, cMax);
-
-      if (abs(lastA - A) > 1) {
+    A =  map(A, 0.0, 3.0, 0, 8);
+    float B =  map(adc.voltage(1), 0.0, 3.0, 0, 8);
+    float C =  map(adc.voltage(2), 0.0, 3.0, 0, 8);
+    offA = A;
+    offB = B;
+    offC = C;
+        if (debug) Serial.print(offA);
+        if (debug) Serial.print(" ");
+        if (debug) Serial.print(offB);
+        if (debug) Serial.print(" ");
+        if (debug) Serial.println(offC);
+/*
+      if (abs(lastA - A) > 0) {
         lastA = A;
         offA = lastA;
-        //if (debug) Serial.println(offA);
-      }
+        if (debug) Serial.print(offA);
+        if (debug) Serial.print(" ");
+      } 
 
-      if (abs(lastB - B) > 1) {
+      if (abs(lastB - B) > 0) {
         lastB = B;
         offB = lastB ;
-        //if (debug) Serial.println(offB);
+        if (debug) Serial.print(offB);
+        if (debug) Serial.print(" ");
       }
 
-      if (abs(lastC - C) > 1) {
+      if (abs(lastC - C) > 0) {
         lastC = C;
         offC = lastC  ;
+        if (debug) Serial.println(offC);
       }
+  */
 }
 
 uint16_t readcv(uint8_t potnum) {
@@ -542,9 +557,9 @@ void knobs() {
   a = map(rawA, 0, 1023, aMin, aMax) + offA;
   b = map(rawB, 0, 1023, bMin, bMax) + offB;
   c = map(rawC, 0, 1023, cMin, cMax) + offC;
-  constrain(a, aMin, aMax);
-  constrain(b, bMin, bMax);
-  constrain(c, cMin, cMax);
+  a=constrain(a, aMin, aMax);
+  b=constrain(b, bMin, bMax);
+  c=constrain(c, cMin, cMax);
 /*  if (debug){
     Serial.print("a ");
     Serial.print(a);
