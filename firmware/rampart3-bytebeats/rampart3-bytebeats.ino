@@ -150,7 +150,7 @@ uint32_t encBtnPressStart = 0;
 #define ENC_LONG_MS 500
 #define ENC_BTN_ACTIVE 0
 #define DELAY_LEN_MIN_MS 10
-#define DELAY_LEN_MAX_MS 500
+#define DELAY_LEN_MAX_MS 900
 #define POT_MOVE 8                     // raw ADC counts that count as "pot moved"
 
 
