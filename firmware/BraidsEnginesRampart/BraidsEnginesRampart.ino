@@ -189,8 +189,8 @@ void setup() {
     Serial.println("Failed to detect and initialize sensor!");
     //while (1);
   }
-  sensor.setDistanceMode(VL53L1X::Medium);
-  //sensor.setMeasurementTimingBudget(20000);
+  sensor.setDistanceMode(VL53L1X::Short);
+  sensor.setMeasurementTimingBudget(20000);
   sensor.startContinuous(30);
 
   // SSD1306_SWITCHCAPVCC = generate display voltage from 3.3V internally
