@@ -83,9 +83,9 @@ struct Bank {
 };
 
 volatile Bank banks[3] = {
-  {1, 31}, // rythmical: 31 cases
-  {1, 36}, // melodious: 36 cases
-  {1, 19}, // noisy: 19 cases
+  {1, 24}, // rythmical: 31 cases
+  {1, 26}, // melodious: 36 cases
+  {1, 23}, // noisy: 19 cases
 };
 
 
@@ -471,17 +471,19 @@ void readAdc() {
 
     //uint16_t A =  map(analogRead(26), 0, 1023, aMin, aMax);
     float A =  adc.voltage(0);
-    A =  map(A, 0.0, 3.0, 0, 8);
-    float B =  map(adc.voltage(1), 0.0, 3.0, 0, 8);
-    float C =  map(adc.voltage(2), 0.0, 3.0, 0, 8);
-    offA = A;
-    offB = B;
-    offC = C;
-        if (debug) Serial.print(offA);
-        if (debug) Serial.print(" ");
-        if (debug) Serial.print(offB);
-        if (debug) Serial.print(" ");
-        if (debug) Serial.println(offC);
+    A =  A * 32; //map(A, 0.0, 2.0, 0, 8);
+    float B =  adc.voltage(1) * 32;
+    //map(adc.voltage(1), 0.0, 2.0, 0, 8);
+    float C =  adc.voltage(2) * 32;
+    //float C =  map(adc.voltage(2), 0.0, 2.0, 0, 8);
+    offA = constrain(A, 0, aMax);
+    offB = constrain(B, 0, bMax);
+    offC = constrain(C, 0, cMax);
+    //    if (debug) Serial.print(offA);
+    //    if (debug) Serial.print(" ");
+    //    if (debug) Serial.print(offB);
+    //    if (debug) Serial.print(" ");
+    //    if (debug) Serial.println(offC);
 /*
       if (abs(lastA - A) > 0) {
         lastA = A;
