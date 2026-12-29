@@ -154,7 +154,10 @@ void rythmical(int pb1) {
       // ola http://countercomplex.blogspot.com/2011/10/algorithmic-symphonies-from-one-line-of.html?showComment=1318368575135#c8615755234789420078
       //2*(1-(t+10>>(t>>9&t>>14)&t>>4&-2))*((t>>10^t+(t>>6&127)>>10)&1)*32+128
       setLimits(4, 16, 4, 16, 4, 12, 1500, 4000);
-      result = 2 * (1 - (t + 10 >> (t >> a & t >> b)&t >> c & -2)) * ((t >> 10 ^ t + (t >> 6 & 127) >> 10) & 1) * 32 + 128;
+      // was: raw reached -261824 (0.7% out of int16, hard-clipped); low byte holds
+      // only <=4 values (*32+128), so map byte 1 to full scale instead
+      //result = 2 * (1 - (t + 10 >> (t >> a & t >> b)&t >> c & -2)) * ((t >> 10 ^ t + (t >> 6 & 127) >> 10) & 1) * 32 + 128;
+      result = ((int32_t)(((uint32_t)(2 * (1 - (t + 10 >> (t >> a & t >> b)&t >> c & -2)) * ((t >> 10 ^ t + (t >> 6 & 127) >> 10) & 1) * 32 + 128) >> 8) & 0xFF) << 8) - 32768;
       //result = 2 * (1 - (t + 10 >> (t >> a & t >> b)&t >> c & -2)) * ((t >> 10 ^ t + (t >> 6 & 127) >> 10) & 1) * 8192 + 4096;
       enc_offset = 2;
       break;
@@ -163,7 +166,9 @@ void rythmical(int pb1) {
       if (t >= 65536)t = 0;
       //  FIX rythm? Street Surfer by skurk, raer (2011-09-30) https://www.pouet.net/topic.php?which=8357&page=4#c388479
       setLimits(1, 16, 1, 16, 0, 16, 1500, 4000);
-      result  = t & (4096) ? t / 2 * (t ^ t % (a << 1)) | t >> 5 : t / (a << 1) | (t & (b << 7) ? 4 * t : t) * 24;
+      // was: raw reached 2147354623 (99.0% out of int16, hard-clipped); map byte 1 to full scale
+      //result  = t & (4096) ? t / 2 * (t ^ t % (a << 1)) | t >> 5 : t / (a << 1) | (t & (b << 7) ? 4 * t : t) * 24;
+      result = ((int32_t)(((uint32_t)(t & (4096) ? t / 2 * (t ^ t % (a << 1)) | t >> 5 : t / (a << 1) | (t & (b << 7) ? 4 * t : t) * 24) >> 8) & 0xFF) << 8) - 32768;
       enc_offset = 2;
       break;
 
@@ -173,7 +178,10 @@ void rythmical(int pb1) {
       // https://www.reddit.com/r/bytebeat/comments/1gwe43y/the_new_unnamed_bytebeat_by_george_on_blogspot/
       if (t >= 65536)t = 0;
       setLimits(1, 8, 1, 8, 1, 8, 1500, 4000);
-      result = (t * a) | (t ^ t >> b * (t >> c)) * 24 ;
+      // was: raw reached 1572863 (96.8% out of int16, hard-clipped); low byte
+      // held only 26 distinct levels worst case, so map byte 1 to full scale
+      //result = (t * a) | (t ^ t >> b * (t >> c)) * 24 ;
+      result = ((int32_t)(((uint32_t)((t * a) | (t ^ t >> b * (t >> c)) * 24) >> 8) & 0xFF) << 8) - 32768;
       break;
     case 10: { // FINE
       if (t >= 65536)t = 0;
@@ -192,19 +200,29 @@ void rythmical(int pb1) {
       // glitch https://www.reddit.com/r/bytebeat/comments/ufvuio/electricity/ 12 / 16 / 12
       if (t >= 65536)t = 0;
       setLimits(8, 24, 8, 32, 8, 24, 3000, 3048);
-      result = (t >> 12 & 3 ? ((t >> a) % ((t >> b) % 6 / (3 & t >> c) + 1) + 1) * t & -t >> 4 : ((t >> 1) % ((t >> b) % 6 / (3 & t >> a) + 1) + 1) * t & t); // +5E3/(t/4&4095);
+      // was: raw reached 385108 (50.2% out of int16, hard-clipped); also
+      // (3 & t>>c) / (3 & t>>a) can be 0 -> plain / and % by zero is UB.
+      // safediv, low byte to full scale (256 distinct levels everywhere)
+      //result = (t >> 12 & 3 ? ((t >> a) % ((t >> b) % 6 / (3 & t >> c) + 1) + 1) * t & -t >> 4 : ((t >> 1) % ((t >> b) % 6 / (3 & t >> a) + 1) + 1) * t & t); // +5E3/(t/4&4095);
+      result = ((uint8_t)(t >> 12 & 3 ? ((t >> a) % (safediv((t >> b) % 6, 3 & t >> c) + 1) + 1) * t & -t >> 4 : ((t >> 1) % (safediv((t >> b) % 6, 3 & t >> a) + 1) + 1) * t & t) << 8) - 32768;
       break;
     case 12:  //FINE (was: noisy case 2)
       if (t >= 65536)t = 0;
       setLimits(1, 12, 1, 16, 1, 16, 1500, 3000);
-      result =  t >> ( ( a + 1 )  & b & t >> 8 ) ^ ( t & t >> a | t >> c ); /// maybe t >> 16?
+      // was: raw is a clean 0..65535 value (28.7% out of int16, hard-clipped);
+      // just centre it instead of discarding a byte
+      //result =  t >> ( ( a + 1 )  & b & t >> 8 ) ^ ( t & t >> a | t >> c ); /// maybe t >> 16?
+      result = (t >> ((a + 1) & b & t >> 8) ^ (t & t >> a | t >> c)) - 32768;
       enc_offset = 3;
       break;
     case 13:  //FINE techno (was: noisy case 5)
       if (t >= 65536)t = 0;
       // poetaster counter point bleeps with a hihat or reverb stuff NAH at 2 times medlodic
       setLimits(4, 16, 4, 16, 1, 8, 2400, 3024);
-      result =  ( t  &  t >> c | t + c << 4) | (t & t >> a | t + a << 3) ^ ( t & t >> b | t + b << 2 ) * 24;
+      // was: raw reached 7962623 (99.5% out of int16, hard-clipped); low byte
+      // held only 32 distinct levels worst case, so map byte 1 to full scale
+      //result =  ( t  &  t >> c | t + c << 4) | (t & t >> a | t + a << 3) ^ ( t & t >> b | t + b << 2 ) * 24;
+      result = ((int32_t)(((uint32_t)((t & t >> c | t + c << 4) | (t & t >> a | t + a << 3) ^ (t & t >> b | t + b << 2) * 24) >> 8) & 0xFF) << 8) - 32768;
       enc_offset = 2;
       break;
     case 14:  //FINE (was: noisy case 7)
