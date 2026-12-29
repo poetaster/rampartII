@@ -26,6 +26,8 @@ extern unsigned int tune;
 void rythmical(int prog);
 void melodious(int prog);
 void noisy(int prog);
+void oghamPercussive(int prog);
+void oghamRhythmic(int prog);
  // --- JS-compatible shift helpers ---
  // Mask shift amount to 0-31 to match JavaScript semantics
  inline int32_t shr(int32_t val, int32_t shift) 
@@ -284,12 +286,12 @@ void melodious(int pb2) {
     case 1:
       // isislovecruft https://www.noisebridge.net/wiki/Bytebeat
       //(~t>>2)*(2+(42&2*t*(7&t>>10))<(24&t*((3&t>>14)+2)))
-      if (t >= 65536)t = 0;
       setLimits(36, 72, 16, 64, 1, 16, 1500, 4000);
-      result = (~t >> 2) * (2 + (a & 2 * t * (7 & t >> 10)) < (b & t * ((3 & t >> c) + 2)));
+      result = (~t >> 2) * (2 +
+         (a & 2 * t * (7 & t >> 10)) <
+         (b & t * ((3 & t >> c) + 2)));
       break;
     case 2:
-      if (t >= 65536)t = 0;
       // wiretapped https://www.noisebridge.net/wiki/Bytebeat (1+(t>>10)%7)*(t*(1+(t>>13)%4)%(24+9*(t>>14)%8)&16)*10
       setLimits(4, 16, 8, 32, 1, 64, 1500, 5000);
       result = (1 + (t >> 10) % 7) * (t * (1 + (t >> a) % 4) % (b + 9 * (t >> c) % 8)) * (c * 5);
@@ -300,10 +302,11 @@ void melodious(int pb2) {
       result = 11 * (t * (1 | (t >> a - (t >> 17) % b) % c) & (8 << (t >> 13) % b) * (1 | (t >> 15) % 8)) * (t >> 10);
       break;
     case 4:
-      if (t >= 65536)t = 0;
       // variation on 45 MAKE this TWO
       setLimits(0, 32, 0, 32, 0, 32, 3000, 4000); // aMin, aMax, etc
-      result = ( ~t >> 2 ? ~t >> 3 : ~t >> 2) * ( (127 & t * ( b & t >> 10) ) < (245 & t * ( 2 + ( c & t >> a ) ) ) );
+      result = ( ~t >> 2 ? ~t >> 3 : ~t >> 2) *
+               ( (127 & t * ( b & t >> 10) ) <
+                 (245 & t * ( 2 + ( c & t >> a ) ) ) );
       enc_offset = 2;
       break;
     case 5:
@@ -311,20 +314,19 @@ void melodious(int pb2) {
       setLimits(0, 32, 0, 32, 0, 32, 3000, 4000); // aMin, aMax, etc
       result = ( ~t >> 7 ? ~t >> 3 : ~t >> 4) * ( (245 & t * ( b & t >> 10) ) < (127 & t * ( 2 + ( c & t >> a ) ) ) );
       break;
-    case 6:  // ???
-      // poetaster twisted calliope distortion can rock :)
+    case 6:  // poetaster twisted calliope distortion can rock :)
       if (t >= 65536)t = 0;
       setLimits(6, 24, 1, 15, 2, 32, 3000, 5000);
-      result = (  t * b & c / (a << 2) | t * b & t >> c | t * ( c + b ) & t >> a) * 64;
+      result = (  t * b & c / (a << 2) | t * b & t >> c | t * ( c + b ) & t >> a) * 96;
       enc_offset = 2;
       break;
-    case 7:  //FINE (was: nybly case 30)
+    case 7:  //FINE move to rythmical
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       bb39_set(a, b);
       result =  ( bb39() & t >> c ) * 64;
       break;
 
-    case 8: // ???
+    case 8: // Great long as 6
       //if (t >= 65536)t = 0;
       setLimits(1, 64, 1, 64, 16, 32, 1500, 3000);
       bb8_set(a, b);
@@ -334,16 +336,16 @@ void melodious(int pb2) {
       // pad melodies 2 & 3 part with noise crackle on c
       setLimits(1, 68, 1, 68, 16, 64, 3024, 4000);
       bb35_set(a, b);
-      result = (bb35() | t >> c) * 32;
+      result = (bb35() | t >> c) * 64;
       enc_offset = 2;
       break;
-
-
     case 10: // ascending
       //https://www.pouet.net/topic.php?post=587236 ((t*((t>>12)^((t>>12)-1)))&(t>>5)^(t>>6))+t+128
-      if (t >= 65536)t = 0;
+      //if (t >= 65536)t = 0;
       setLimits(1, 16, 1, 16, 12, 24, 1500, 4000);
-      result = ((t * ((t >> 12) ^ ((t >> c) - a))) & (t >> 5) ^ (t >> 6)) * b - (2 * a); //+ t + 128;
+      result = (
+          (t * ((t >> 12) ^ ((t >> c) - a))) &
+          (t >> 5) ^ (t >> 6)) * b - (2 * a) * 10;// + t + 128;
       break;
     case 11:  //FINE (was: noisy case 4)
       // poetaster techno stuff but slow it down and it's rockin
@@ -354,74 +356,82 @@ void melodious(int pb2) {
 
 
 
-    case 12:  //
+    case 12:  // very slow drones
       if (t >= 65536)t = 0;
       // poetaster helicopters has some arps with b in the middle, various! can also humm with bells.
-      setLimits(8, 24, 1, 16, 1, 16, 3000, 5000);
-      result = ( (t >> a) - ( t >> a & t )  + ( t >> t &  b ) ) + ( t * ((t >> c) & c ) );
+      setLimits(8, 24, 1, 16, 1, 10, 3000, 5000);
+      result =  ( (t >> a) - ( t >> b & t )  + ( t >> t &  b ) ) +
+                ( t * ((t >> c) & a ) );
       break;
     case 13:  //FINE 
-      if (t >= 65536)t = 0;
       // started with vizmut paper pp. 5 https://arxiv.org/pdf/1112.1368.pdf = hacked to bits :)
+      if (t >= 65536)t = 0;
       setLimits(2, 32, 2, 32, 2, 7, 1500, 3000);
-      result = t - b & ( ( t >> a | t >> b ) ) ^ t - c & ( ( t >> b | t << c * 2 ) ) ^ t - a & ( ( t >> c | t >> 3 ) ) ;
+      result =   t - b & ( ( t >> a | t >> b ) )
+               ^ t - c & ( ( t >> b | t << c * 2 ) )
+               ^ t - a & ( ( t >> c | t >> 3 ) ) ;
       enc_offset = 2;
       break;
 
-    case 14:  //FINE  more or less 22?
-      if (t >= 65536)t = 0;
+    case 14:  //FINE  has two parts which need to be normalized
       // rythm bit //https://www.blogger.com/profile/02935728280207314233
+      if (t >= 65536)t = 0;
       setLimits(4, 16, 2, 16, 2, 16, 1500, 4000);
-      result = ((t < 16384) ? (t * a & t * 2 >> b) : (t < 32768) ? (t * a & t * 2 >> c) : (t < 49152) ? (t * (b)&t * 2 >> a) : (t < 65536) ? (t * (b)&t * 2 >> c) : 0 ) * 32;
-      //if (t >= 65536)t = 0;
+      // previous version (pre-normalization), kept for A/B audio testing:
+      // result = ((t < 16384) ? (t * a & t * 2 >> b) : (t < 32768) ? (t * a & t * 2 >> c) : (t < 49152) ? (t * (b)&t * 2 >> a) : (t < 65536) ? (t * (b)&t * 2 >> c) : 0 ) * 32;
+      result = ((t < 16384) ? ((t * a & t * 2 >> b) << b)
+              : (t < 32768) ? ((t * a & t * 2 >> c) << c) / 2
+              : (t < 49152) ? ((t * (b) & t * 2 >> a) << a) / 3
+              : (t < 65536) ? ((t * (b) & t * 2 >> c) << c) / 4 : 0);
       enc_offset = 1;
       break;
-    case 15:  //FINE (was: nybly case 2)
+    case 15:  //FINE move to rythmical
       setLimits(1, 228, 1, 228, 2, 8, 3070, 5000);
       bb1_set(a, b);
       result =  ( bb1() & t >> c ) * 128;
       break;
 
-    case 16:  //FINE (was: nybly case 8)
-      setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
+    case 16:  //FINE move to rythmical
+      setLimits(8, 24, 8, 24, 1, 8, 1500, 4000);
       bb7_set(a, b);
-      result =  ( bb7() & t >> c ) * 64; 
-      break;
-    case 17:  //FINE (was: nybly case 9) rythmic
-      setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
-      bb8_set(a, b);
-      result =  ( bb8() & t >> c ) * 64; 
-      break;
-    case 18:  //FINE (was: nybly case 10)
-      setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
-      bb9_set(a, b);
-      result =  ( bb9() & t >> c ) * 64; 
-      break;
-    case 19:  //FINE (was: nybly case 12)
-      setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
-      bb11_set(a, b);
-      result =  ( bb11() & t >> c ) * 64; 
-      break;
-    case 20:  //FINE noise? 
-      setLimits(1, 228, 1, 228, 1, 8, 2000, 4000);
-      bb14_set(a, b);
-      result =  ( bb14() & t >> c ) * 64; 
-      break;
-    case 21:  //FINE (was: nybly case 17)
-      setLimits(1, 228, 1, 228, 1, 8, 3056, 4000);
-      bb16_set(a, b);
-      result =  ( bb16() & t >> c ) * 128; 
-      break;
-    case 22:  //FINE (was: nybly case 19)
-      setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
-      bb18_set(a, b);
-      result =  ( bb18() & t >> c ) * 128; 
+      result =  ( bb7() & t >> c ) * 96;
       break;
 
-    case 23:  //FINE rythmic?
+    case 17:  //FINE 
+      setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
+      bb8_set(a, b);
+      result =  ( bb8() & t >> c ) * 64;
+      break;
+    case 18:  //FINE 
+      setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
+      bb9_set(a, b);
+      result =  ( bb9() & t >> c ) * 96;
+      break;
+    case 19:  //FINE
+      setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
+      bb11_set(a, b);
+      result =  ( bb11() & t >> c ) * 96;
+      break;
+    case 20:  //FINE move to rythmical
+      setLimits(1, 228, 1, 228, 1, 8, 2000, 4000);
+      bb14_set(a, b);
+      result =  ( bb14() & t >> c ) * 96;
+      break;
+    case 21:  //FINE move to rythmical
+      setLimits(1, 228, 1, 228, 1, 8, 3056, 4000);
+      bb16_set(a, b);
+      result =  ( bb16() & t >> c ) * 128;
+      break;
+    case 22:  //FINE
+      setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
+      bb18_set(a, b);
+      result =  ( bb18() & t >> c ) * 96;
+      break;
+
+    case 23:  //FINE move to rythmical
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       bb30_set(a, b);
-      result =  ( bb30() & t >> c ) * 128; 
+      result =  ( bb30() & t >> c ) * 128;
       break;
     case 24: // noisio tribute the next 3
       // wavetable sine. could probably add a bunch of (t&15)*(-t&15)*(((t&16)/8)-1)*128/65+128
@@ -467,45 +477,41 @@ void melodious(int pb2) {
 
 void noisy(int pb3) {
   switch (pb3) {
-    case 1:  //FINE (was: nybly case 18)
+    case 1:  //FINE
       setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
       bb17_set(a, b);
-      result =  ( bb17() & t >> c ) * 128; 
+      result =  ( bb17() & t >> c ) * 64; 
       break;
-    case 2: // FINE move to noise
+    case 2: // FINE 
       // // poetaster fx goes long not like th original nice variety http://www.pouet.net/topic.php?which=8357&page=17#c389829",
       // (t*(t>>12)*64+(t>>1)*(t>>10)*(t>>11)*48)>>(((t>>16)|(t>>17))&1
       setLimits(1, 16, 1, 16, 1, 16, 3000, 4000);
       result = shr( ( t * shr(t, c) * 64 + shr(t, 1) * shr(t, b) * shr(t, 7) * 48 ), ( ( (shr(t, 16) | shr(t, a)) + 1) * 12 ) );
       break;
-    case 3:  // FINE move to  noise
+    case 3:  // FINE 
       // poetaster descending / ascending bleep arps, lasers, a high bass run
       setLimits(1, 24, 1, 12, 1, 16, 1500, 3000);
       result = t - ((t & ((shr(t, a)))) + ( a | shr(t, c) )) & shr(t, c + 1) | shr(t, b) & (t * shr(t, a)) * 8;
       break;
     case 4: // FINE
-      // no needs 8000 hz and takes a while 
-      setLimits(1, 16, 1, 16, 0, 32, 3056, 4000);
+      setLimits(1, 16, 1, 16, 12, 32, 3056, 4000);
       bb23_set(a, b);
       //result =  bb23() - c;
-      result = (bb23() | shr(t, c) ) * 128;
+      result = (bb23() | shr(t, c) ) * 64;
       break;
-    case 5:  //FINE (was: noisy case 19)
-      // poetaster mad techno helicopter bird flock this is an evil hack.
+    case 5:  // needs a bit of tempo poetaster mad techno helicopter bird flock this is an evil hack.
       setLimits(1, 16, 1, 16, 0, 16, 1500, 3000);
       result =    ( t / ( a * b ) ) & ( ( t >> a ) & t >> b ) * ( t << c) + a ^ ( t >> (t / b ) ) ;//^ ( t >> ( 16 * c ) ) ;
       enc_offset = 2;
       break;
-    case 6:  //FINE (was: rythmical case 6)
-      // poetaster the devil.  FINE
-      // pulses and mana, mana.three controls can cross conflict or harmonize nice. turn c up first
+    case 6:  // pulses and mana, mana.three controls can cross conflict or harmonize nice. turn c up first
+      if (t >= 65536)t = 0;
       setLimits(1, 16, 1, 16, 1, 16, 1500, 4000);
-      result = shl(t * t, 1) & (t & 7 ? shr(t, 3) : shr(t, c)) ^ ((shr(t, 7) ? 2 : b) & shr(t, c + a)) | t + ((t ^ shr(t, 13))) | shr(a * t, b) ^ t & c * 24;
+      result = ((uint8_t)(t *  t << 1 & (t & 7 ? t >> 3 : t >> c) ^ ((t >> 7 ? 2 : b) & t >> (c + a)) | t + ((t ^ t >> 13)) | a * t >> b ^ t & c) << 8) - 32768;
       break;
-    case 7:  //Rythmical?
-      // variation t+(t&1)+(t>>5)*(t>>1)/1|t>>4|t>>8  nice bass drones with whirring open hats? or damped cymbals https://dollchan.net/btb/res/3.html#258
+    case 7: // variation t+(t&1)+(t>>5)*(t>>1)/1|t>>4|t>>8  nice bass drones with whirring open hats? or damped cymbals https://dollchan.net/btb/res/3.html#258
       setLimits(3, 10, 1, 8, 5, 12, 1500, 4000);
-      result = ( t + ( t & 1) + safediv(shr(t, a) * shr(t, 1), 1) | shr(t, b) | shr(t, c) ) * 12;
+      result = ((uint8_t)(( t + ( t & 1) + safediv(shr(t, a) * shr(t, 1), 1) | shr(t, b) | shr(t, c) ) * 12) << 8) - 32768;
       break;
     case 8:  //FINE (was: rythmical case 19)
       // https://www.pouet.net/topic.php?post=589098
@@ -515,64 +521,63 @@ void noisy(int pb3) {
     case 9:  //FINE (was: noisy case 12)
       setLimits(1, 68, 1, 68, 16, 64, 1500, 3000);
       bb19_set( a, b);
-      result = (bb19() | t >> c) * 128;
+      result = (bb19() | t >> c) * 32;
       break;
-    case 10:  //FINE (was: melodious case 13) broken
-      // poetaster pulse drone 
+    case 10:  // borked poetaster pulse drone 
       setLimits(1, 32, 1, 24, 16, 32, 2000, 6000);
-      result = ((t * a) & ( shr(t, 5) | shl(t, 2) )  ) | ( (t * b) & ( shr(t, 4) | shl(t, 3))) | ((t * c) & ( shr(t, 3) | shl(t, 4) ) ) * 12 ;
+      result = ((int32_t)(((uint32_t)(((t * a) & ( shr(t, 5) | shl(t, 2) )  ) | ( (t * b) & ( shr(t, 4) | shl(t, 3))) | ((t * c) & ( shr(t, 3) | shl(t, 4) ) ) * 12 ) >> 8) & 0xFF) << 8) - 32768;
       break;
-    case 11:  //(was: melodious case 14)
+    case 11:  // move to melodic
       // beyon http://countercomplex.blogspot.com/2011/10/algorithmic-symphonies-from-one-line-of.html?showComment=1318081308422#c4945456935852459432
       setLimits(1, 16, 1, 32, 6, 12, 1500, 3000);
-      result = shr(t, 6) ^ t & 37 | t + (t ^ shr(t, a)) - t * ((safemod(t, 24) ? 2 : 6)&shr(t, b))^shl(t, 1) & (t & 598 ? shr(t, 4) : shr(t, c)) * 128;
+      result = ((uint8_t)(shr(t, 6) ^ t & 37 | t + (t ^ shr(t, a)) - t * ((safemod(t, 24) ? 2 : 6)&shr(t, b))^shl(t, 1) & (t & 598 ? shr(t, 4) : shr(t, c)) *64) << 8) - 32768;
       break;
-    case 12: //FINE move to noise
+    case 12: //FINE
       // RYTHM !https://www.pouet.net/topic.php?post=587236 (115|t)* (256 - (t>>(9 - 2*((t>>14)%2) )) ) * ((256-(t>>4)%256))/256
       setLimits(1, 12, 8, 16, 1, 11, 1500, 4000);
       result = (115|t)* (256 - (t>>(a - 2*((t>>b)%2) )) ) * ((256-(t>>c)%256))/256;
       //  t * (0xC298C298C298 >> (t >> a)&t >> b)&t >> c * 24;
       break;
-    case 13:  //FINE (was: melodious case 21)
+    case 13:  //FINE
       // http://entropedia.co.uk/generative_music/#v3b64K0otKS3KU9AoUdMosbMz09TWKLGx0QCxDQ014yAMY01tY03NGgjHRNXMBKQKxNTU1FTT0AUyTTU1rRX0tRRCihKTsxWcixLTSioVkioVAhJLcxQ8EitTixW09AE=
       setLimits(1, 8, 11, 16, 1, 24, 4000, 8000);
       result = (t & shr(t, 6) + (shl(t, (shr(t, 11) ^ (shr(t, b) + a))) | ((shr(t, safemod(c, 64)) + shr(t, c)))) & (shr(-t, 5))) * 32;
       //result = (t&(t>>6)+(t<<((t>>11)^((t>>13)+3))|((t>>14%64)+(t>>14)))&(-t>>5));
       break;
-    case 14:  //FINE (was: nybly case 4)
+    case 14:  //FINE 
       setLimits(1, 228, 1, 228, 2, 8, 1500, 4000);
       //SRATE = 2408;
       bb3_set(a, b);
-      result =  ( bb3() & shr(t, c) ) * 128;
+      result =  ( bb3() & shr(t, c) ) * 64;
       break;
     case 15:  //FINE (was: nybly case 13)
       setLimits(1, 228, 1, 228, 1, 8, 2000, 4000);
       bb12_set(a, b);
-      result =  ( bb12() & shr(t, c) ) * 128; 
+      result =  ( bb12() & shr(t, c) ) * 64; 
       break;
     case 16:  //Fine (was: nybly case 23)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       //SRATE = 2920;
       bb24_set(a, b);
-      result =  ( bb24() & shr(t, c) ) * 128; 
+      result =  ( bb24() & shr(t, c) ) * 64; 
       break;
     case 17:  //FINE (was: nybly case 25)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 3000);
       //SRATE = 3560;
       bb26_set(a, b);
-      result =  ( bb26() & shr(t, c) ) * 128; 
+      result =  ( bb26() & shr(t, c) ) * 64; 
       break;
     case 18:  //FINE (was: nybly case 26)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       //SRATE = 3560;
       bb27_set(a, b);
-      result =  ( bb27() & shr(t, c) ) * 128; 
+      result =  ( bb27() & shr(t, c) ) * 64; 
       break;
     case 19:  //FINE (was: nybly case 28)
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       //SRATE = 2024;
       bb29_set(a, b);
-      result =  ( bb29() & shr(t, c) ) * 128;
+      result =  ( bb29() & shr(t, c) ) * 64;
       break;
     case 20:  //FINE 
       //if (t >= 65536)t = 0;
@@ -580,21 +585,21 @@ void noisy(int pb3) {
       setLimits(0, 15, 0, 11, 0, 9, 1500, 3000);
       result = ( ( (t >> 9 ? a : b) & t * (t >> b) % (t >> c) - (t >> b) ) * (t >> a) ) ;
       break;
-    case 21:  //FINE
+    case 21:  //FINE move to first place?
       setLimits(1, 228, 1, 228, 1, 8, 1500, 4000);
       bb19_set(a, b);
-      result =  ( bb19() & t >> c ) * 128; 
+      result =  ( bb19() & t >> c ) * 32; 
       break;
-    case 22:  //FINE  move to rythmical
+    case 22:  //FINE  
       // yeah, it's nice and evolves a lot :)
       setLimits(1, 68, 1, 68, 0, 32, 3056, 3520);
       bb17_set(a, b);
-      result = (bb17() | t >> c) * 128;
+      result = (bb17() | t >> c) * 32;
       break;
-    case 23:  //FINE noise?
+    case 23:  //FINE move to melodic
       setLimits(1, 228, 1, 228, 2, 8, 3056, 4000);
       bb2_set(a, b);
-      result =  ( bb2() & t >> c ) * 64;
+      result =  ( bb2() & t >> c ) * 32;
       break;
   }
 }
@@ -602,6 +607,189 @@ void noisy(int pb3) {
 
 
 
+// These are not really useful. DISABLED 2026-12-29 after device testing:
+// removed from banks[]/dispatch, kept here for reference only.
+//
+// Ogham banks (from /ogham/firmware/src/formulas.h, MIT, stevec64).
+// Percussive F40-F59 and rhythmic F60-F79, transcribed verbatim: int32
+// arithmetic, JS-masked shifts, div/mod by zero yielding zero, only the
+// low 8 bits used. The 8-bit result is scaled to int16 as
+// ((uint8_t)expr << 8) - 32768, the mapping used by noisy() cases 6/7
+// and 10/11. a and b run 1..32; c is unused. 
+
+void oghamPercussive(int prog) {
+  int32_t i = (int32_t)t;
+
+  switch (prog) {
+    case 1:  // BORKeD F40 percussive - Recursive Descent (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod((a ^ (141 * a)), (safemod((a * b), (i ^ ((shr(i, 70) + 32) + (186 ^ (((~(32 ^ 2048)) & shr(((safemod(i, safediv(i, 121)) + (i ^ b)) ^ i), i)) | shl(a, safemod((-131), safediv(194, 173)))))))) - i))) << 8) - 32768;
+      break;
+    case 2:  // BORKED F41 percussive - V8 Fall (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod((a * b), ((-safemod((114 - (i + i)), (safediv(shr(137, (i + (shr(125, a) | (b ^ b)))), ((57 | (-171)) ^ a)) ^ ((-(~shr(shl(shl(((-75) ^ 209), (i | b)), (~shl(42, (b | a)))), i))) ^ a)))) ^ i))) << 8) - 32768;
+      break;
+    case 3:  // BORKED F42 percussive - Crash Breakdown (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safediv((~((safediv(((i + 109) | ((((safediv(safemod((i * (16 ^ a)), (((a * b) | ((~a) - b)) - 16384)), i) * 79) & 191) * a) * (-i))), (((i ^ i) - b) | 187)) * i) + (i - safediv(a, shl((((shr(i, 201) & a) + shl(106, 91)) ^ (~b)), 108))))), (~i))) << 8) - 32768;
+      break;
+    case 4:  // F43 percussive - Decent to Melody (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((9 - (safediv(((i * b) + (56 & shr((safemod((a - (i - i)), (i - ((-48000) + i))) + i), 130))), safediv(i, a)) - (i & safediv(i, 1024)))) + shr(a, i))) << 8) - 32768;
+      break;
+    case 5:  // BORKED F44 percussive - Phaser Snare (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((((safemod((safediv(((shr(66, (~i)) & safediv(i, 96)) + b), (i + safediv(safemod((25 ^ i), 1200), 32768))) & i), (i & 133)) & i) | safediv(i, b)) - safemod(i, safemod(i, a)))) << 8) - 32768;
+      break;
+    case 6:  // F45 percussive - Percussive Beat (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((((safemod(shr(105, (-a)), i) ^ b) ^ (b | (safemod((a * b), i) ^ i))) + safediv((56 | (~i)), 31))) << 8) - 32768;
+      break;
+    case 7:  // F46 percussive - Seq Crash (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((shr((shl(i, (i | (-2))) + 94), a) | safemod(i, a)) | (i ^ ((16384 & (i & b)) ^ (safemod((safemod(((~(-32768)) ^ a), i) & (i + (b ^ (-i)))), i) - (1000 + 154)))))) << 8) - 32768;
+      break;
+    case 8:  // F47 percussive - Phase Fall (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safediv((safemod(shr(i, 128), a) * ((218 * b) ^ safediv(b, a))), i) + i) | (safemod((i & a), (164 - (b | i))) & (37 | i)))) << 8) - 32768;
+      break;
+    case 9:  // F48 percussive - Glitch Splash (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safediv((b * ((safemod(shl(a, 199), ((133 + b) ^ i)) - 512) ^ i)), i) * b) ^ (i - i))) << 8) - 32768;
+      break;
+    case 10:  // F49 percussive - Hitting the Edge (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safemod((i + (safemod((b | shr(a, (i * b))), b) ^ b)), 185) ^ safemod(shl(a, 71), i)) ^ (((shr((-i), 190) * b) - (4096 | a)) & (i + i)))) << 8) - 32768;
+      break;
+    case 11:  // F50 percussive - Dive Snare (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((a ^ safediv(shl(a, 53), (i + (safemod(i, safemod(i, b)) | b)))) | safediv(i, b))) << 8) - 32768;
+      break;
+    case 12:  // F51 percussive - Energetic Hit (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod((b * a), ((safemod((32000 - safediv(b, ((-127) * a))), i) ^ (safemod(((24000 - (b * safemod((-a), 1200))) + i), i) & safemod(((24000 - (b * (~a))) + i), i))) | i))) << 8) - 32768;
+      break;
+    case 13:  // F52 percussive - Noisy Drone Out (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safemod(16000, (~i)) ^ safediv(8000, (safediv(i, a) - safemod((600 + i), b))))) << 8) - 32768;
+      break;
+    case 14:  // F53 percussive - Ringmod Hit (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod((24000 - (b * safemod((-a), 1200))), (safemod(5000, i) ^ (safediv(b, a) & (b + (24000 - (b * safemod((-a), safemod(shr((b | a), safemod(32768, i)), i))))))))) << 8) - 32768;
+      break;
+    case 15:  // F54 percussive - Broken Crash Tone (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safediv((-((98 + (a * (-195))) * (safemod(i, ((-(safemod(102, (300 + i)) & i)) | a)) + safemod(i, (400 ^ b))))), i) + safediv(a, (safediv((95 | 70), b) & (~i))))) << 8) - 32768;
+      break;
+    case 16:  // F55 percussive - Angry Automaton (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((((((i ^ safediv((b ^ (i ^ shr(safediv((((safediv(150, (-a)) | (i | i)) - (86 - 122)) | safediv(((safediv(((-i) ^ (~b)), (-152)) & 145) & i), i)), shr(78, a)), ((10000 + i) - i)))), a)) * safediv(((-76) & (b * a)), (-i))) + (~i)) ^ i) ^ 128)) << 8) - 32768;
+      break;
+    case 17:  // F56 percussive - Cornflake Snare (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safediv(shl(shl(i, safediv(shl((i | i), safediv(shl(i, shr(i, b)), a)), (188 * ((~53) + 43)))), 141), (i * i)) + (223 ^ a))) << 8) - 32768;
+      break;
+    case 18:  // F57 percussive - Crunch Into Drone (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod((((shr((safemod(i, ((a - (171 | (~b))) - safemod(i, safemod((-i), (i - i))))) - 116), i) & ((i & 12000) - a)) ^ (a + (~((i ^ (-50)) & i)))) ^ shl((-(a - shr(23, (~b)))), 166)), i)) << 8) - 32768;
+      break;
+    case 19:  // F58 percussive - Classic Pew Hit (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safediv((b * ((87 * a) + (~i))), i) * 110)) << 8) - 32768;
+      break;
+    case 20:  // F59 percussive - Aliasing Hit (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((b + (safemod(2000, i) * 127)) ^ ((a | ((b + a) ^ ((b + (safemod(3000, i) * 102)) + 44100))) | b))) << 8) - 32768;
+      break;
+  }
+}
+
+void oghamRhythmic(int prog) {
+  int32_t i = (int32_t)t;
+
+  switch (prog) {
+    case 1:  // F60 rhythmic - High Freq Seq (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safemod(shr(i, 165), ((185 | i) & safediv(i, (a * ((~i) + i))))) | shr((shl(((((a & i) + b) ^ 512) | i), shl((86 * i), b)) | (a & ((-((i | safemod(safediv((((~180) * i) | i), (b | i)), 97)) + i)) + 32768))), safemod((193 | i), (~i))))) << 8) - 32768;
+      break;
+    case 2:  // F61 rhythmic - Hidden Melody (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safemod((i - (((safediv((b | i), a) ^ (safediv((136 - (-i)), (-i)) * i)) + i) | (92 | 91))), (i ^ (shr(safediv(a, i), 8000) | shl(184, i)))) ^ (~safediv(b, (i * 19)))) | safediv(i, 512))) << 8) - 32768;
+      break;
+    case 3:  // F62 rhythmic - Marching Ants (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safediv((b * i), a) ^ ((shr(safediv((((safemod(((i * (214 - 117)) + a), b) & (~i)) - 122) * b), (31 + shl(a, i))), safediv(((((((-a) + (-16384)) ^ b) ^ i) + 223) * b), i)) + i) + i)) + i)) << 8) - 32768;
+      break;
+    case 4:  // F63 rhythmic - Blip Chopper (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safediv((b * i), a) ^ (safediv((i ^ (-a)), (-i)) + i)) + i)) << 8) - 32768;
+      break;
+    case 5:  // F64 rhythmic - Radio Chatter (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod(((shr(i, safediv((48000 | b), 187)) & (safemod((b - safediv(safediv(a, 3000), i)), 1) - ((79 | (b ^ 48000)) & shl(safediv((b * 133), i), ((22 ^ (safediv(i, b) + 4096)) * a))))) + (((600 * ((28 + 162) - b)) - (~a)) | (shl((222 | i), a) ^ 39))), (~a))) << 8) - 32768;
+      break;
+    case 6:  // F65 rhythmic - Phasing Bassline (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((i & (safediv(safemod((i - b), i), (32 & 1000)) ^ ((a | shr(shr((b & i), a), i)) + i))) ^ (-(~i)))) << 8) - 32768;
+      break;
+    case 7:  // F66 rhythmic - IDM Beat (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((((~safediv(((b + i) - shr(safemod(a, ((46 * (i * i)) & (i - b))), safediv(safemod(safemod((b - safediv(70, 54)), a), i), (i * 300)))), 35)) ^ i) | (i & safediv(87, (b | i))))) << 8) - 32768;
+      break;
+    case 8:  // F67 rhythmic - Chaos Arping (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod(((b + safediv(i, shr(((38 & a) | ((shl(i, i) * 3) & (((i - i) & i) * ((i * shl(shr(i, ((-i) ^ i)), i)) & i)))), safediv(30, b)))) ^ i), i)) << 8) - 32768;
+      break;
+    case 9:  // F68 rhythmic - Glitch Bass (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((-(safemod(i, (~b)) - a)) ^ shr((i - safediv(i, shr(shr((-((43 * shr(shr(i, 206), b)) - i)), ((44100 ^ b) - i)), i))), (safediv(i, 56) ^ shr(shr(a, i), (~(77 - i))))))) << 8) - 32768;
+      break;
+    case 10:  // F69 rhythmic - Pulsing Gnat (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((shr(((((~i) - i) & shr(shr((68 | (a - safemod(i, 194))), shr(25, 205)), 218)) - shr(i, ((safemod((i - (~(~12))), 16384) | i) * 51))), i) ^ b)) << 8) - 32768;
+      break;
+    case 11:  // F70 rhythmic - 8 Bar Glitch Sync (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((shr(i, (safemod(16000, (b * (i | (~(-5000))))) ^ (shr(8000, shr(a, i)) | safediv(b, shr((a | i), (109 * 171)))))) - safemod(b, ((a ^ i) & (i * 77))))) << 8) - 32768;
+      break;
+    case 12:  // F71 rhythmic - Scratch Throb (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(safemod(((2500 ^ shr(a, (~(-i)))) + i), (i - ((((((i ^ 1024) * a) | safediv(i, 49)) - (16000 + (i ^ i))) + safemod(safemod(b, safediv(60, (shl(safediv(140, shr(a, (144 - i))), safemod(a, i)) + 176))), shl(b, 195))) | safediv((((-i) ^ 1200) + i), b))))) << 8) - 32768;
+      break;
+    case 13:  // F72 rhythmic - Grain Period (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(shr((shr((i * i), (6 + shr(a, 6))) & 255), shr(safemod(i, (600 + shl(b, 3))), 8))) << 8) - 32768;
+      break;
+    case 14:  // F73 rhythmic - Cycling Hits (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safemod((safemod((85 ^ shr(109, 188)), (i - (b ^ a))) * a), b) | shl(shl((((~i) | safediv((~i), a)) ^ i), (i | shr(i, 12000))), b)) - (i + shr(48000, shr(i, shr(safediv(i, a), (shr(b, 50) & b))))))) << 8) - 32768;
+      break;
+    case 15:  // F74 rhythmic - Emergency (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((safediv(i, b) | (a * (~i))) | shl((((a * b) + i) - a), 13))) << 8) - 32768;
+      break;
+    case 16:  // F75 rhythmic - Crash and Beat (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((((i - (safediv((safemod(32768, i) - (((i - shr((~i), b)) * 33) ^ ((38 - 40) | safemod((((-i) + ((~i) + a)) ^ i), i)))), shr(i, (196 ^ shr(i, a)))) + 97)) | i) - (((safemod(10000, i) - i) + 159) | (i ^ i))) + ((b | safemod((i | i), a)) ^ i))) << 8) - 32768;
+      break;
+    case 17:  // F76 rhythmic - Four on the Glitch (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safediv(shl(shl(safemod((i + i), i), a), 38), 143) - (i + (b ^ (i ^ safediv(i, safediv((~i), ((-(a - (((~i) + i) - i))) | i)))))))) << 8) - 32768;
+      break;
+    case 18:  // F77 rhythmic - Elemental Loop (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((safediv((i ^ (i * b)), a) | safediv(i, b))) << 8) - 32768;
+      break;
+    case 19:  // F78 rhythmic - Electro Chatter (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)((shl((shr(i, (~186)) + (i | b)), (safemod(safediv((shl(shr(i, a), i) * safediv((10000 + i), (safediv(179, i) - 91))), i), i) & (b & i))) ^ safemod(300, shr(((i & a) & (i ^ 132)), ((i * 148) + i))))) << 8) - 32768;
+      break;
+    case 20:  // F79 rhythmic - Algorunning (ogham, stevec64)
+      setLimits(1, 32, 1, 32, 1, 32, 4000, 16000);
+      result = ((uint8_t)(((181 & ((i ^ ((a * (b & safediv(i, 200))) - ((i ^ i) & 8192))) ^ (i * (~(~((-76) + a)))))) | ((185 * (shr(2000, (-204)) & i)) | safediv((b + i), b)))) << 8) - 32768;
+      break;
+  }
+}
 
 /*    case 29: //saw phase in honour of https://ressources.labomedia.org/_media/bytebeats_beginners_guide_ttnm_v1-5.pdf
      setLimits(48, 72, 32, 64, 8, 48);
